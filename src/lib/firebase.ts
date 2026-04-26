@@ -11,8 +11,17 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
-// Initialize Firebase
-const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+// Initialize Firebase only if the API key is provided and valid
+const isConfigValid = firebaseConfig.apiKey && firebaseConfig.apiKey !== "your_api_key" && firebaseConfig.apiKey !== "dummy";
+
+let app;
+try {
+  app = getApps().length > 0 ? getApp() : (isConfigValid ? initializeApp(firebaseConfig) : initializeApp({ apiKey: "mock-key", projectId: "mock-project" }));
+} catch (error) {
+  console.warn("Firebase initialization failed:", error);
+  app = getApps().length > 0 ? getApp() : initializeApp({ apiKey: "mock-key", projectId: "mock-project" });
+}
+
 const auth = getAuth(app);
 const db = getFirestore(app);
 

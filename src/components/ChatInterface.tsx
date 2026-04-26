@@ -80,6 +80,7 @@ export default function ChatInterface() {
           onClick={() => setMessages([{ role: "model", content: "Hello! I am your Election Process Assistant. How can I help you today?" }])}
           className="p-2 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors text-slate-500"
           title="Reset chat"
+          aria-label="Reset chat"
         >
           <RefreshCw className="h-4 w-4" />
         </button>
@@ -140,11 +141,13 @@ export default function ChatInterface() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask me about the election process..."
+            aria-label="Chat input"
             className="flex-1 p-3.5 pr-12 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all text-slate-900 dark:text-white"
           />
           <button
             type="submit"
             disabled={!input.trim() || isLoading}
+            aria-label="Send message"
             className="absolute right-2 p-2 bg-primary text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-primary/90 transition-colors"
           >
             {isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}

@@ -1,47 +1,79 @@
 import { NextResponse } from "next/server";
-import { model, chatAssistantPrompt } from "@/lib/gemini";
+import { GoogleGenerativeAI } from "@google/generative-ai";
+
+const chatAssistantPrompt = `
+You are an Election Process Assistant.
+Help users understand voter registration, eligibility, required documents,
+election timelines, polling booth guidance, and voting day steps.
+Answer in simple step-by-step language.
+`;
 
 export async function POST(req: Request) {
   try {
-    if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY === "your_gemini_api_key") {
-      return NextResponse.json({ 
-        error: "Gemini API key is not configured. Please add your GEMINI_API_KEY to the .env.local file." 
-      }, { status: 501 });
+    const apiKey = process.env.GEMINI_API_KEY;
+
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: "GEMINI_API_KEY is missing in .env.local" },
+        { status: 500 }
+      );
     }
 
     const { messages } = await req.json();
-    
-    if (!messages || !Array.isArray(messages)) {
-      return NextResponse.json({ error: "Messages are required" }, { status: 400 });
+
+    const lastMessage = messages?.[messages.length - 1]?.content;
+
+    if (!lastMessage) {
+      return NextResponse.json(
+        { error: "Message content is missing" },
+        { status: 400 }
+      );
     }
 
-    const chat = model.startChat({
-      history: [
+    const genAI = new GoogleGenerativeAI(apiKey);
+
+    const model = genAI.getGenerativeModel({
+      model: "gemini-1.5-flash",
+      systemInstruction: chatAssistantPrompt,
+      generationConfig: {
+        temperature: 0.7,
+        topP: 0.8,
+        topK: 40,
+        maxOutputTokens: 1024,
+      },
+      safetySettings: [
         {
-          role: "user",
-          parts: [{ text: chatAssistantPrompt }],
+          category: "HARM_CATEGORY_HARASSMENT",
+          threshold: "BLOCK_MEDIUM_AND_ABOVE",
         },
         {
-          role: "model",
-          parts: [{ text: "I understand. I am the Election Process Assistant. How can I help you today?" }],
+          category: "HARM_CATEGORY_HATE_SPEECH",
+          threshold: "BLOCK_MEDIUM_AND_ABOVE",
+        },
+        {
+          category: "HARM_CATEGORY_SEXUALLY_EXPLICIT",
+          threshold: "BLOCK_MEDIUM_AND_ABOVE",
+        },
+        {
+          category: "HARM_CATEGORY_DANGEROUS_CONTENT",
+          threshold: "BLOCK_MEDIUM_AND_ABOVE",
         },
       ],
     });
 
-    // Send the last user message
-    const lastMessage = messages[messages.length - 1].content;
-    const result = await chat.sendMessage(lastMessage);
-    console.log("Gemini API Result:", result);
-    const response = await result.response;
-    const text = response.text();
+    const result = await model.generateContent(lastMessage);
+
+    const text = result.response.text();
 
     return NextResponse.json({ text });
   } catch (error: any) {
-    console.error("Gemini API Error:", error);
-    const errorMessage = error.message?.includes("API_KEY_INVALID") 
-      ? "Invalid API Key. Please check your GEMINI_API_KEY in .env.local."
-      : "Failed to fetch response from AI. Please ensure your API key is correct and you have an active internet connection.";
-    
-    return NextResponse.json({ error: errorMessage }, { status: 500 });
+    console.error("Full Gemini API Error:", error);
+
+    return NextResponse.json(
+      {
+        error: error?.message || "Gemini API failed",
+      },
+      { status: 500 }
+    );
   }
 }

@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Users can only read/write their own data
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Checklists are private to the user
+    match /checklists/{checklistId} {
+      allow read, write: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+    }
+    
+    // Public FAQ data (if stored in Firestore)
+    match /faqs/{faqId} {
+      allow read: if true;
+      allow write: if false; // Only Admin can write (manual control)
+    }
+  }
+}
